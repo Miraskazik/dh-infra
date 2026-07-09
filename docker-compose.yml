@@ -47,6 +47,10 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # substituce ${DH_*} placeholderů v realm-export.json při --import-realm
+      DH_BFF_CLIENT_SECRET: ${BFF_DOG_HOTEL_CLIENT_SECRET:-dev-secret-bff}
+      DH_RESERVATION_CLIENT_SECRET: ${BC_DH_RESERVATION_CLIENT_SECRET:-dev-secret-reservation}
+      DH_BILLING_CLIENT_SECRET: ${BC_DH_BILLING_CLIENT_SECRET:-dev-secret-billing}
     volumes:
       # realm drží repo bc-dh-auth (naklonované vedle dh-infra)
       - ../bc-dh-auth/realm-export.json:/opt/keycloak/data/import/dog-hotel-realm.json:ro
