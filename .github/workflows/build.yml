@@ -1,0 +1,22 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Validate docker-compose
+        env:
+          GITHUB_ACTOR: ci-dummy
+          GITHUB_TOKEN: ci-dummy
+        run: docker compose --profile services config --quiet
+
+      - name: Lint markdown
+        run: npx --yes markdownlint-cli2 "**/*.md"
