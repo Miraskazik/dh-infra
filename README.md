@@ -74,4 +74,4 @@ jsou **jen pro lokální dev**; reálné hodnoty se předávají přes proměnn�
 
 Workflow `build.yml` validuje `docker compose config` a markdown dokumenty na
 každý PR a push do `main`. PR review zajišťuje `claude.yml` (`@claude` mention,
-otevření PR) — vyžaduje repo secret `ANTHROPIC_API_KEY`.
+otevření PR) — vyžaduje repo secret `CLAUDE_CODE_OAUTH_TOKEN`.
