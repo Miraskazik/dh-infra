@@ -13,9 +13,6 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Validate docker-compose
-        env:
-          GITHUB_ACTOR: ci-dummy
-          GITHUB_TOKEN: ci-dummy
         run: docker compose --profile services config --quiet
 
       - name: Lint markdown

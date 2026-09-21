@@ -28,8 +28,24 @@ katalog Kafka eventů a systémová dokumentace.
   127.0.0.1 keycloak
   ```
 
-- Pro build imagí služeb: `.env` s GitHub Packages přístupem (stažení `*-api`
-  artefaktů) — viz [.env.example](.env.example).
+- Pro build imagí služeb: Maven `~/.m2/settings.xml` s GitHub Packages tokenem
+  (classic PAT se scope `read:packages`) — stahují se z něj `*-api` artefakty.
+  Compose ho předá buildu jako BuildKit secret `m2_settings`; stejný soubor
+  použije i Maven/IntelliJ při buildu služeb mimo Docker:
+
+  ```xml
+  <settings>
+    <servers>
+      <server>
+        <id>github</id>
+        <username>Miraskazik</username>
+        <password>ghp_…</password>
+      </server>
+    </servers>
+  </settings>
+  ```
+
+- Volitelně `.env` (dev defaulty secretů a hesel) — viz [.env.example](.env.example).
 
 ## Spuštění
 
@@ -46,6 +62,19 @@ docker compose --profile services up -d --build
 ```
 
 Zastavení: `docker compose --profile services down` (s `-v` smaže i data DB).
+
+## Smoke test
+
+Ověří celý tok end-to-end (token → zákazník → pes → rezervace → finish →
+CompletedOrder v billingu; druhá rezervace → cancel s refundací → Refund) a
+agregace v BFF. Potřebuje `curl` a `jq`, systém musí běžet:
+
+```bash
+./scripts/smoke-test.sh
+```
+
+Po změně realmu (`bc-dh-auth`) je potřeba Keycloak importovat znovu — import
+proběhne jen pokud realm neexistuje: `docker compose rm -sf keycloak && docker compose up -d keycloak`.
 
 ## Porty
 

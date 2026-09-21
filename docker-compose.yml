@@ -5,7 +5,7 @@ name: dog-hotel
 # Výchozí profil spouští jen infrastrukturu (Kafka, Keycloak, PostgreSQL per BC):
 #   docker compose up -d
 # Plný systém včetně kontejnerů služeb (vyžaduje naklonovaná sesterská repa
-# a GITHUB_ACTOR/GITHUB_TOKEN pro stažení *-api artefaktů z GitHub Packages):
+# a ~/.m2/settings.xml s GitHub Packages tokenem pro stažení *-api artefaktů):
 #   docker compose --profile services up -d --build
 #
 # Pozn.: pro shodu issueru JWT mezi hostem a kontejnery přidej do /etc/hosts:
@@ -71,7 +71,7 @@ services:
       POSTGRES_USER: customer
       POSTGRES_PASSWORD: ${CUSTOMER_DB_PASSWORD:-customer}
     volumes:
-      - customer-data:/var/lib/postgresql/data
+      - customer-data:/var/lib/postgresql  # PG 18+: data v /var/lib/postgresql/18/docker
     healthcheck: &pg-healthcheck
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -88,7 +88,7 @@ services:
       POSTGRES_USER: dog
       POSTGRES_PASSWORD: ${DOG_DB_PASSWORD:-dog}
     volumes:
-      - dog-data:/var/lib/postgresql/data
+      - dog-data:/var/lib/postgresql  # PG 18+: data v /var/lib/postgresql/18/docker
     healthcheck: *pg-healthcheck
 
   postgres-reservation:
@@ -101,7 +101,7 @@ services:
       POSTGRES_USER: reservation
       POSTGRES_PASSWORD: ${RESERVATION_DB_PASSWORD:-reservation}
     volumes:
-      - reservation-data:/var/lib/postgresql/data
+      - reservation-data:/var/lib/postgresql  # PG 18+: data v /var/lib/postgresql/18/docker
     healthcheck: *pg-healthcheck
 
   postgres-billing:
@@ -114,17 +114,19 @@ services:
       POSTGRES_USER: billing
       POSTGRES_PASSWORD: ${BILLING_DB_PASSWORD:-billing}
     volumes:
-      - billing-data:/var/lib/postgresql/data
+      - billing-data:/var/lib/postgresql  # PG 18+: data v /var/lib/postgresql/18/docker
     healthcheck: *pg-healthcheck
 
   # ------------------------------------------------------ Služby (BC/BFF)
   bc-dh-customer:
     profiles: [services]
+    # služby s OAuth2 klientem čtou při startu discovery z Keycloaku; když ještě neběží,
+    # spadnou — restart je nechá zkusit znovu (stejné chování jako restartPolicy v K8s)
+    restart: unless-stopped
     build:
       context: ../bc-dh-customer
-      args: &pkg-args
-        GITHUB_ACTOR: ${GITHUB_ACTOR:?GitHub Packages auth - nastav v .env}
-        GITHUB_TOKEN: ${GITHUB_TOKEN:?GitHub Packages auth - nastav v .env}
+      # Dockerfile čte Maven settings.xml (GitHub Packages token) jako BuildKit secret
+      secrets: &pkg-secrets [m2_settings]
     container_name: dh-bc-customer
     ports:
       - "8081:8081"
@@ -141,9 +143,10 @@ services:
 
   bc-dh-dog:
     profiles: [services]
+    restart: unless-stopped
     build:
       context: ../bc-dh-dog
-      args: *pkg-args
+      secrets: *pkg-secrets
     container_name: dh-bc-dog
     ports:
       - "8082:8082"
@@ -160,9 +163,10 @@ services:
 
   bc-dh-reservation:
     profiles: [services]
+    restart: unless-stopped
     build:
       context: ../bc-dh-reservation
-      args: *pkg-args
+      secrets: *pkg-secrets
     container_name: dh-bc-reservation
     ports:
       - "8083:8083"
@@ -190,9 +194,10 @@ services:
 
   bc-dh-billing:
     profiles: [services]
+    restart: unless-stopped
     build:
       context: ../bc-dh-billing
-      args: *pkg-args
+      secrets: *pkg-secrets
     container_name: dh-bc-billing
     ports:
       - "8084:8084"
@@ -220,9 +225,10 @@ services:
 
   bff-dog-hotel:
     profiles: [services]
+    restart: unless-stopped
     build:
       context: ../bff-dog-hotel
-      args: *pkg-args
+      secrets: *pkg-secrets
     container_name: dh-bff
     ports:
       - "8080:8080"
@@ -251,3 +257,9 @@ volumes:
   dog-data:
   reservation-data:
   billing-data:
+
+secrets:
+  # Maven settings.xml se serverem id "github" (token se scope read:packages).
+  # Jiná cesta: M2_SETTINGS=/cesta/settings.xml v .env
+  m2_settings:
+    file: ${M2_SETTINGS:-${HOME}/.m2/settings.xml}
